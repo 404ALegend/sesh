@@ -178,6 +178,35 @@ func TestCapturePanePreservesANSI(t *testing.T) {
 	assert.Equal(t, "\x1b[31merror", output)
 }
 
+func TestCapturePaneTargetsPopupOriginOnlyInCurrentSession(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		target  string
+		args    []string
+	}{
+		{"current session in popup", map[string]string{"TUIOS_SESSION": "work", "TUIOS_ACTIVE_PANE_ID": "origin"}, "work", []string{"capture-pane", "--session", "work", "--window", "origin", "--ansi"}},
+		{"other session in popup", map[string]string{"TUIOS_SESSION": "work", "TUIOS_ACTIVE_PANE_ID": "origin"}, "other", []string{"capture-pane", "--session", "other", "--ansi"}},
+		{"outside popup", map[string]string{"TUIOS_SESSION": "work", "TUIOS_PANE_ID": "pane"}, "work", []string{"capture-pane", "--session", "work", "--ansi"}},
+		{"unknown current session", map[string]string{"TUIOS_ACTIVE_PANE_ID": "origin"}, "work", []string{"capture-pane", "--session", "work", "--ansi"}},
+		{"empty target", map[string]string{"TUIOS_ACTIVE_PANE_ID": "origin"}, "", []string{"capture-pane", "--session", "", "--ansi"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tuios := NewTUIOS(testOS{env: tt.env}, testShell{
+				cmd: func(cmd string, args ...string) (string, error) {
+					assert.Equal(t, "tuios", cmd)
+					assert.Equal(t, tt.args, args)
+					return "pane contents", nil
+				},
+			}, "")
+			output, err := tuios.CapturePane(tt.target)
+			require.NoError(t, err)
+			assert.Equal(t, "pane contents", output)
+		})
+	}
+}
+
 func TestNewWindowPassesCommandAsSeparateArguments(t *testing.T) {
 	tuios := NewTUIOS(testOS{}, testShell{
 		cmd: func(cmd string, args ...string) (string, error) {

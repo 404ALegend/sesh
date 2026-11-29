@@ -141,6 +141,9 @@ func (t *TUIOS) SendKeys(target string, command string) (string, error) {
 }
 
 func (t *TUIOS) CapturePane(targetSession string) (string, error) {
+	if pane := t.os.Getenv("TUIOS_ACTIVE_PANE_ID"); pane != "" && targetSession != "" && targetSession == t.os.Getenv("TUIOS_SESSION") {
+		return t.shell.Cmd(t.bin, "capture-pane", "--session", targetSession, "--window", pane, "--ansi")
+	}
 	return t.shell.Cmd(t.bin, "capture-pane", "--session", targetSession, "--ansi")
 }
 
